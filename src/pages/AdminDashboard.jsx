@@ -12,7 +12,7 @@ import {
 export default function AdminDashboard() {
   const [cars, setCars] = useState([]);
   const [orders, setOrders] = useState([]);
-  const [filter, setFilter] = useState('pending_approval'); // pending_approval | approved | reserved | sold | rejected | escrow
+  const [filter, setFilter] = useState('pending_approval'); // pending_approval | approved | escrow | sold | rejected
   const [loading, setLoading] = useState(true);
 
   async function fetchAdminData() {
@@ -225,7 +225,11 @@ export default function AdminDashboard() {
                           : 'Vehicle Order'}
                       </h3>
                       <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                        Buyer: <strong className="text-zinc-800 dark:text-zinc-200">{order.buyer_name}</strong> ({order.buyer_phone})
+                        Buyer:{' '}
+                        <strong className="text-zinc-800 dark:text-zinc-200">
+                          {order.buyer_name}
+                        </strong>{' '}
+                        ({order.buyer_phone})
                       </p>
                     </div>
                     <span

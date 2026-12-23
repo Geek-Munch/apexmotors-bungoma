@@ -13,6 +13,7 @@ export default function EscrowCheckoutModal({ car, onClose, onSuccess }) {
   if (!car) return null;
 
   const totalAmount = Number(car.price);
+  // Calculated quietly behind the scenes for the Admin Dashboard
   const commissionAmount = Math.round(totalAmount * 0.10);
   const sellerPayout = totalAmount - commissionAmount;
 
@@ -42,7 +43,7 @@ export default function EscrowCheckoutModal({ car, onClose, onSuccess }) {
           total_amount: totalAmount,
           commission_amount: commissionAmount,
           seller_payout: sellerPayout,
-          escrow_status: 'held_in_escrow',
+          escrow_status: 'held_in_escrow', // In production, update to 'held_in_escrow' inside mpesa-callback!
           mpesa_receipt: 'PENDING_ESCROW_STK',
         })
         .select()
@@ -60,7 +61,7 @@ export default function EscrowCheckoutModal({ car, onClose, onSuccess }) {
       const { error: stkError } = await supabase.functions.invoke('mpesa-stk-push', {
         body: {
           phone: cleanPhone,
-          amount: totalAmount,
+          amount: totalAmount, // Note: Daraja single STK limit is KSh 250,000; use deposit or bank/Paybill for larger amounts
           carId: car.id,
         },
       });
@@ -97,29 +98,20 @@ export default function EscrowCheckoutModal({ car, onClose, onSuccess }) {
           {car.year} {car.make} {car.model}
         </h3>
         <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-          Your payment is held safely by ApexMotors Bungoma and only released to the seller after you inspect and receive the car & logbook.
+          Your payment is held safely by ApexMotors Bungoma and only released after you inspect and receive the car & logbook.
         </p>
 
-        {/* Transparent Escrow Breakdown */}
-        <div className="mt-4 bg-zinc-50 dark:bg-surface border border-zinc-200 dark:border-white/10 rounded-xl p-4 space-y-2 text-xs">
-          <div className="flex justify-between text-zinc-600 dark:text-zinc-300">
-            <span>Vehicle Price (Held in Escrow)</span>
-            <span className="font-bold text-zinc-900 dark:text-white">
+        {/* Clean Buyer-Facing Price Summary */}
+        <div className="mt-4 bg-zinc-50 dark:bg-surface border border-zinc-200 dark:border-white/10 rounded-xl p-4 flex items-center justify-between">
+          <div>
+            <span className="text-[11px] text-zinc-500 dark:text-zinc-400 block">Total Amount</span>
+            <span className="text-lg font-extrabold text-zinc-900 dark:text-white">
               KSh {totalAmount.toLocaleString()}
             </span>
           </div>
-          <div className="flex justify-between text-zinc-500 dark:text-zinc-400">
-            <span>Platform Escrow Protection (10% Commission)</span>
-            <span className="font-semibold text-amber-600 dark:text-gold">
-              KSh {commissionAmount.toLocaleString()}
-            </span>
-          </div>
-          <div className="flex justify-between text-zinc-500 dark:text-zinc-400 border-t border-zinc-200 dark:border-white/10 pt-2">
-            <span>Released to Seller After Handover (90%)</span>
-            <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-              KSh {sellerPayout.toLocaleString()}
-            </span>
-          </div>
+          <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-[10px] font-bold uppercase border border-emerald-500/30">
+            Escrow Protected
+          </span>
         </div>
 
         {error && (

@@ -9,7 +9,6 @@ import SellCar from './pages/SellCar';
 import MyListings from './pages/MyListings';
 import AdminDashboard from './pages/AdminDashboard';
 import LandingPage from './pages/LandingPage';
-import Home from './pages/Home';
 
 export default function App() {
   return (

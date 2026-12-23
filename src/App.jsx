@@ -8,6 +8,7 @@ import Auth from './pages/Auth';
 import SellCar from './pages/SellCar';
 import MyListings from './pages/MyListings';
 import AdminDashboard from './pages/AdminDashboard';
+import FAQ from './pages/FAQ';
 
 export default function App() {
   return (
@@ -19,6 +20,7 @@ export default function App() {
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/auth" element={<Auth />} />
+             <Route path="/faq" element={<FAQ />} />
               <Route
                 path="/sell"
                 element={

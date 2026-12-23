@@ -29,12 +29,13 @@ export default function Navbar() {
         </Link>
 
         <nav className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-          <Link
-            to="/"
-            className="hidden sm:inline-block px-3 py-2 text-xs font-semibold text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white whitespace-nowrap"
-          >
-            Inventory
-          </Link>
+
+        <Link
+  to="/faq"
+  className="hidden sm:inline-block px-3 py-2 text-xs font-semibold text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white whitespace-nowrap"
+>
+  FAQ
+</Link>
 
           {user && (
             <Link

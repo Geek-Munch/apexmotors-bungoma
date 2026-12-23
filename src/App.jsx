@@ -18,10 +18,9 @@ export default function App() {
           <div className="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-obsidian dark:text-zinc-100 transition-colors duration-300">
             <Navbar />
             <Routes>
-              <Route path="/" element={<Home />} />
+              <Route path="/inventory" element={<Home />} />
               <Route path="/auth" element={<Auth />} />
               <Route path="/" element={<LandingPage />} />
-              <Route path="/inventory" element={<Home />} />
               <Route
                 path="/sell"
                 element={

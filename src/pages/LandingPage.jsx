@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { supabase } from '../lib/supabaseClient';
 import {
   ArrowRight,
   ShieldCheck,
@@ -10,47 +12,8 @@ import {
   Check,
 } from 'lucide-react';
 
-const FEATURED_COLLECTION = [
-  {
-    id: 1,
-    year: 2021,
-    make: 'Toyota',
-    model: 'Land Cruiser Prado TX',
-    price: 6850000,
-    mileage: '42,000 km',
-    fuel: 'Diesel',
-    transmission: 'Automatic',
-    tag: 'Sikata Yard Stock',
-    image:
-      'https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?auto=format&fit=crop&w=1000&q=85',
-  },
-  {
-    id: 2,
-    year: 2019,
-    make: 'Mercedes-Benz',
-    model: 'C200 AMG Line',
-    price: 3850000,
-    mileage: '61,000 km',
-    fuel: 'Petrol',
-    transmission: 'Automatic',
-    tag: 'Verified Private Sale',
-    image:
-      'https://images.unsplash.com/photo-1618843479313-40f8afb4b4d8?auto=format&fit=crop&w=1000&q=85',
-  },
-  {
-    id: 3,
-    year: 2020,
-    make: 'Volkswagen',
-    model: 'Tiguan 2.0 TSI',
-    price: 3750000,
-    mileage: '49,000 km',
-    fuel: 'Petrol',
-    transmission: 'DSG Auto',
-    tag: 'Sikata Yard Stock',
-    image:
-      'https://images.unsplash.com/photo-1606664515524-ed2f786a0bd6?auto=format&fit=crop&w=1000&q=85',
-  },
-];
+const FALLBACK_CAR_IMAGE =
+  'https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?auto=format&fit=crop&w=1000&q=85';
 
 const ESCROW_STEPS = [
   {
@@ -71,6 +34,65 @@ const ESCROW_STEPS = [
 ];
 
 export default function LandingPage() {
+  const [featuredCars, setFeaturedCars] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function loadFeaturedCars() {
+      setLoading(true);
+      const { data, error } = await supabase
+        .from('cars')
+        .select(`
+          id,
+          year,
+          make,
+          model,
+          price,
+          mileage,
+          fuel,
+          transmission,
+          seller_type,
+          is_featured,
+          car_photos ( image_url, is_cover )
+        `)
+        .eq('status', 'approved')
+        .order('is_featured', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(3);
+
+      if (!error && data) {
+        const mapped = data.map((car) => {
+          const cover =
+            car.car_photos?.find((p) => p.is_cover)?.image_url ||
+            car.car_photos?.[0]?.image_url ||
+            FALLBACK_CAR_IMAGE;
+
+          return {
+            id: car.id,
+            year: car.year,
+            make: car.make,
+            model: car.model,
+            price: Number(car.price),
+            mileage: `${Number(car.mileage).toLocaleString()} km`,
+            fuel: car.fuel,
+            transmission: car.transmission,
+            tag:
+              car.seller_type === 'yard'
+                ? 'Sikata Yard Stock'
+                : 'Verified Private Sale',
+            image: cover,
+          };
+        });
+        setFeaturedCars(mapped);
+      }
+      setLoading(false);
+    }
+
+    loadFeaturedCars();
+  }, []);
+
+  const heroCar = featuredCars[0];
+
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-[#111113] selection:bg-[#111113] selection:text-[#FAF9F6]">
       {/* 1. Editorial Hero */}
@@ -119,30 +141,38 @@ export default function LandingPage() {
             <div className="lg:col-span-6 relative">
               <div className="relative aspect-[4/5] sm:aspect-[5/4] lg:aspect-[4/5] bg-[#EAE6DE] overflow-hidden border border-[#E6E2DA]">
                 <img
-                  src="https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?auto=format&fit=crop&w=1200&q=85"
-                  alt="ApexMotors Bungoma Featured SUV"
+                  src={heroCar?.image || FALLBACK_CAR_IMAGE}
+                  alt={
+                    heroCar
+                      ? `${heroCar.year} ${heroCar.make} ${heroCar.model}`
+                      : 'ApexMotors Bungoma Featured Vehicle'
+                  }
                   className="w-full h-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
 
                 {/* Minimalist Caption Overlay */}
                 <div className="absolute bottom-6 left-6 right-6 flex items-end justify-between text-white">
                   <div>
                     <div className="text-[10px] uppercase tracking-[0.2em] text-white/80">
-                      Featured Arrival
+                      {heroCar ? heroCar.tag : 'Featured Arrival'}
                     </div>
                     <div className="font-serif text-xl sm:text-2xl mt-0.5">
-                      2021 Land Cruiser Prado TX
+                      {heroCar
+                        ? `${heroCar.year} ${heroCar.make} ${heroCar.model}`
+                        : 'Sikata Yard Collection'}
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className="text-[10px] uppercase tracking-[0.2em] text-white/80">
-                      Price
+                  {heroCar && (
+                    <div className="text-right">
+                      <div className="text-[10px] uppercase tracking-[0.2em] text-white/80">
+                        Price
+                      </div>
+                      <div className="text-sm sm:text-base font-semibold">
+                        KSh {heroCar.price.toLocaleString()}
+                      </div>
                     </div>
-                    <div className="text-sm sm:text-base font-semibold">
-                      KSh 6,850,000
-                    </div>
-                  </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -187,7 +217,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 3. The Curated Collection */}
+      {/* 3. The Curated Collection (Live from Supabase) */}
       <section className="max-w-7xl mx-auto px-6 lg:px-10 py-20 lg:py-28 border-b border-[#E6E2DA]">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-14">
           <div>
@@ -208,42 +238,60 @@ export default function LandingPage() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
-          {FEATURED_COLLECTION.map((car) => (
-            <Link
-              key={car.id}
-              to="/inventory"
-              className="group block"
-            >
-              <div className="aspect-[4/3] bg-[#EAE6DE] overflow-hidden border border-[#E6E2DA] mb-5">
-                <img
-                  src={car.image}
-                  alt={`${car.make} ${car.model}`}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
-                />
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="animate-pulse">
+                <div className="aspect-[4/3] bg-[#EAE6DE] border border-[#E6E2DA] mb-5" />
+                <div className="h-3 w-24 bg-[#EAE6DE] mb-3" />
+                <div className="h-6 w-3/4 bg-[#EAE6DE] mb-2" />
+                <div className="h-4 w-1/3 bg-[#EAE6DE]" />
               </div>
+            ))}
+          </div>
+        ) : featuredCars.length === 0 ? (
+          <div className="border border-[#E6E2DA] bg-[#F4F1EA] p-12 text-center">
+            <p className="font-serif text-2xl text-[#111113]">
+              New arrivals are being prepared.
+            </p>
+            <p className="text-sm text-[#5C574F] mt-2">
+              Visit our showroom or list your vehicle to be featured here.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
+            {featuredCars.map((car) => (
+              <Link key={car.id} to="/inventory" className="group block">
+                <div className="aspect-[4/3] bg-[#EAE6DE] overflow-hidden border border-[#E6E2DA] mb-5">
+                  <img
+                    src={car.image}
+                    alt={`${car.make} ${car.model}`}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
+                  />
+                </div>
 
-              <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-[#6B665E] mb-2">
-                <span>{car.tag}</span>
-                <span>{car.year}</span>
-              </div>
+                <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-[#6B665E] mb-2">
+                  <span>{car.tag}</span>
+                  <span>{car.year}</span>
+                </div>
 
-              <h3 className="font-serif text-2xl text-[#111113] group-hover:text-[#B88A1E] transition-colors">
-                {car.make} {car.model}
-              </h3>
+                <h3 className="font-serif text-2xl text-[#111113] group-hover:text-[#B88A1E] transition-colors">
+                  {car.make} {car.model}
+                </h3>
 
-              <div className="mt-2 text-sm font-semibold text-[#111113]">
-                KSh {car.price.toLocaleString()}
-              </div>
+                <div className="mt-2 text-sm font-semibold text-[#111113]">
+                  KSh {car.price.toLocaleString()}
+                </div>
 
-              <div className="mt-4 pt-4 border-t border-[#E6E2DA] flex items-center justify-between text-xs text-[#6B665E]">
-                <span>{car.mileage}</span>
-                <span>{car.transmission}</span>
-                <span>{car.fuel}</span>
-              </div>
-            </Link>
-          ))}
-        </div>
+                <div className="mt-4 pt-4 border-t border-[#E6E2DA] flex items-center justify-between text-xs text-[#6B665E]">
+                  <span>{car.mileage}</span>
+                  <span>{car.transmission}</span>
+                  <span>{car.fuel}</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* 4. Escrow Protection Timeline */}

@@ -8,7 +8,6 @@ import Auth from './pages/Auth';
 import SellCar from './pages/SellCar';
 import MyListings from './pages/MyListings';
 import AdminDashboard from './pages/AdminDashboard';
-import LandingPage from './pages/LandingPage';
 
 export default function App() {
   return (
@@ -18,9 +17,8 @@ export default function App() {
           <div className="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-obsidian dark:text-zinc-100 transition-colors duration-300">
             <Navbar />
             <Routes>
-              <Route path="/inventory" element={<Home />} />
+              <Route path="/" element={<Home />} />
               <Route path="/auth" element={<Auth />} />
-              <Route path="/" element={<LandingPage />} />
               <Route
                 path="/sell"
                 element={

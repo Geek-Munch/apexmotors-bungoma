@@ -7,6 +7,7 @@ import {
   ShieldCheck,
   BadgeDollarSign,
   Lock,
+  ChevronRight,
 } from 'lucide-react';
 
 export default function AdminDashboard() {
@@ -55,7 +56,6 @@ export default function AdminDashboard() {
       return;
     }
 
-    // If manually marked as sold outside escrow, log the 10% commission due
     if (newStatus === 'sold' && sellerId) {
       const commission = Math.round(Number(askingPrice) * 0.10);
       await supabase.from('payments').insert({
@@ -81,7 +81,6 @@ export default function AdminDashboard() {
     );
     if (!confirmed) return;
 
-    // 1. Mark escrow order released
     const { error: orderErr } = await supabase
       .from('orders')
       .update({
@@ -95,10 +94,8 @@ export default function AdminDashboard() {
       return;
     }
 
-    // 2. Mark car as sold
     await supabase.from('cars').update({ status: 'sold' }).eq('id', order.car_id);
 
-    // 3. Log the 10% commission as completed in payments
     await supabase.from('payments').insert({
       car_id: order.car_id,
       user_id: order.seller_id,
@@ -119,12 +116,72 @@ export default function AdminDashboard() {
   }
 
   const filteredCars = cars.filter((c) => c.status === filter);
-  const pendingCount = cars.filter((c) => c.status === 'pending_approval').length;
-  const approvedCount = cars.filter((c) => c.status === 'approved').length;
+  const pendingCars = cars.filter((c) => c.status === 'pending_approval');
+  const approvedCars = cars.filter((c) => c.status === 'approved');
+  const soldCars = cars.filter((c) => c.status === 'sold');
   const heldEscrowOrders = orders.filter((o) => o.escrow_status === 'held_in_escrow');
-  const totalCommission = cars
-    .filter((c) => c.status === 'sold')
-    .reduce((sum, c) => sum + Math.round(Number(c.price) * 0.10), 0);
+
+  // Detailed metrics for the expandable card summary strip
+  const pendingTotalValue = pendingCars.reduce((sum, c) => sum + Number(c.price), 0);
+  const liveYardCount = approvedCars.filter((c) => c.seller_type === 'yard').length;
+  const livePrivateCount = approvedCars.filter((c) => c.seller_type === 'private').length;
+  const liveTotalValue = approvedCars.reduce((sum, c) => sum + Number(c.price), 0);
+
+  const totalEscrowHeld = heldEscrowOrders.reduce((sum, o) => sum + Number(o.total_amount), 0);
+  const escrowCommissionExpected = heldEscrowOrders.reduce(
+    (sum, o) => sum + Number(o.commission_amount),
+    0
+  );
+  const escrowPayoutPending = heldEscrowOrders.reduce(
+    (sum, o) => sum + Number(o.seller_payout),
+    0
+  );
+
+  const totalSoldRevenue = soldCars.reduce((sum, c) => sum + Number(c.price), 0);
+  const totalCommission = soldCars.reduce((sum, c) => sum + Math.round(Number(c.price) * 0.10), 0);
+
+  const statCards = [
+    {
+      id: 'pending_approval',
+      label: 'Awaiting Approval',
+      value: pendingCars.length,
+      icon: Clock,
+      iconClass: 'text-amber-500 dark:text-amber-400',
+      valueClass: 'text-zinc-900 dark:text-white',
+      ringClass: 'border-amber-500 ring-1 ring-amber-500/40',
+      hint: 'Click to review queue',
+    },
+    {
+      id: 'approved',
+      label: 'Live Listings',
+      value: approvedCars.length,
+      icon: CheckCircle2,
+      iconClass: 'text-emerald-600 dark:text-emerald-400',
+      valueClass: 'text-zinc-900 dark:text-white',
+      ringClass: 'border-emerald-500 ring-1 ring-emerald-500/40',
+      hint: 'Click for stock breakdown',
+    },
+    {
+      id: 'escrow',
+      label: 'Held in Escrow',
+      value: heldEscrowOrders.length,
+      icon: Lock,
+      iconClass: 'text-blue-500 dark:text-blue-400',
+      valueClass: 'text-zinc-900 dark:text-white',
+      ringClass: 'border-blue-500 ring-1 ring-blue-500/40',
+      hint: 'Click for held funds',
+    },
+    {
+      id: 'sold',
+      label: '10% Commission (Sold)',
+      value: `KSh ${totalCommission.toLocaleString()}`,
+      icon: BadgeDollarSign,
+      iconClass: 'text-amber-600 dark:text-gold',
+      valueClass: 'text-amber-600 dark:text-gold',
+      ringClass: 'border-gold ring-1 ring-gold/40',
+      hint: 'Click for sales summary',
+    },
+  ];
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-obsidian py-10 px-4 sm:px-6 lg:px-8 transition-colors">
@@ -141,41 +198,142 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        {/* Summary Stats */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          <div className="bg-white dark:bg-charcoal border border-zinc-200 dark:border-white/10 rounded-2xl p-5 shadow-sm">
-            <div className="text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
-              <Clock className="w-4 h-4 text-amber-500 dark:text-amber-400" /> Awaiting Approval
-            </div>
-            <div className="text-2xl font-bold text-zinc-900 dark:text-white mt-1">
-              {pendingCount}
-            </div>
-          </div>
-          <div className="bg-white dark:bg-charcoal border border-zinc-200 dark:border-white/10 rounded-2xl p-5 shadow-sm">
-            <div className="text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> Live Listings
-            </div>
-            <div className="text-2xl font-bold text-zinc-900 dark:text-white mt-1">
-              {approvedCount}
-            </div>
-          </div>
-          <div className="bg-white dark:bg-charcoal border border-zinc-200 dark:border-white/10 rounded-2xl p-5 shadow-sm">
-            <div className="text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
-              <Lock className="w-4 h-4 text-blue-500 dark:text-blue-400" /> Held in Escrow
-            </div>
-            <div className="text-2xl font-bold text-zinc-900 dark:text-white mt-1">
-              {heldEscrowOrders.length}
-            </div>
-          </div>
-          <div className="bg-white dark:bg-charcoal border border-zinc-200 dark:border-white/10 rounded-2xl p-5 shadow-sm">
-            <div className="text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
-              <BadgeDollarSign className="w-4 h-4 text-amber-600 dark:text-gold" /> 10% Commission (Sold)
-            </div>
-            <div className="text-2xl font-bold text-amber-600 dark:text-gold mt-1">
-              KSh {totalCommission.toLocaleString()}
-            </div>
-          </div>
+        {/* Clickable Summary Stat Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+          {statCards.map((card) => {
+            const Icon = card.icon;
+            const isActive = filter === card.id;
+            return (
+              <button
+                key={card.id}
+                type="button"
+                onClick={() => setFilter(card.id)}
+                className={`text-left bg-white dark:bg-charcoal border rounded-2xl p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99] ${
+                  isActive
+                    ? card.ringClass
+                    : 'border-zinc-200 dark:border-white/10 hover:border-gold/50'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5 font-medium">
+                    <Icon className={`w-4 h-4 ${card.iconClass}`} />
+                    {card.label}
+                  </span>
+                  <ChevronRight
+                    className={`w-4 h-4 transition-transform ${
+                      isActive ? 'rotate-90 text-gold' : 'text-zinc-400'
+                    }`}
+                  />
+                </div>
+                <div className={`text-2xl font-bold mt-2 ${card.valueClass}`}>{card.value}</div>
+                <div className="text-[11px] text-zinc-400 dark:text-zinc-500 mt-1">{card.hint}</div>
+              </button>
+            );
+          })}
         </div>
+
+        {/* Dynamic Detail Summary Panel for Active Card */}
+        {!loading && (
+          <div className="mb-8 bg-white dark:bg-charcoal border border-zinc-200 dark:border-white/10 rounded-2xl p-4 sm:p-5 shadow-sm">
+            {filter === 'pending_approval' && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                <div>
+                  <span className="text-zinc-500 dark:text-zinc-400 block">Pending Submissions</span>
+                  <strong className="text-base text-zinc-900 dark:text-white">
+                    {pendingCars.length} vehicle{pendingCars.length === 1 ? '' : 's'}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-zinc-500 dark:text-zinc-400 block">Total Value Awaiting Review</span>
+                  <strong className="text-base text-amber-600 dark:text-amber-400">
+                    KSh {pendingTotalValue.toLocaleString()}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-zinc-500 dark:text-zinc-400 block">Action Needed</span>
+                  <strong className="text-base text-zinc-900 dark:text-white">
+                    {pendingCars.length > 0 ? 'Verify logbook & approve' : 'Queue is all clear'}
+                  </strong>
+                </div>
+              </div>
+            )}
+
+            {filter === 'approved' && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                <div>
+                  <span className="text-zinc-500 dark:text-zinc-400 block">Yard Stock vs Private</span>
+                  <strong className="text-base text-zinc-900 dark:text-white">
+                    {liveYardCount} Yard • {livePrivateCount} Private
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-zinc-500 dark:text-zinc-400 block">Total Live Inventory Value</span>
+                  <strong className="text-base text-emerald-600 dark:text-emerald-400">
+                    KSh {liveTotalValue.toLocaleString()}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-zinc-500 dark:text-zinc-400 block">Potential 10% Commission</span>
+                  <strong className="text-base text-amber-600 dark:text-gold">
+                    KSh {Math.round(liveTotalValue * 0.10).toLocaleString()}
+                  </strong>
+                </div>
+              </div>
+            )}
+
+            {filter === 'escrow' && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                <div>
+                  <span className="text-zinc-500 dark:text-zinc-400 block">Total Held in Escrow</span>
+                  <strong className="text-base text-blue-600 dark:text-blue-400">
+                    KSh {totalEscrowHeld.toLocaleString()}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-zinc-500 dark:text-zinc-400 block">Expected 10% Commission</span>
+                  <strong className="text-base text-amber-600 dark:text-gold">
+                    KSh {escrowCommissionExpected.toLocaleString()}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-zinc-500 dark:text-zinc-400 block">Pending 90% Seller Payouts</span>
+                  <strong className="text-base text-emerald-600 dark:text-emerald-400">
+                    KSh {escrowPayoutPending.toLocaleString()}
+                  </strong>
+                </div>
+              </div>
+            )}
+
+            {filter === 'sold' && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                <div>
+                  <span className="text-zinc-500 dark:text-zinc-400 block">Vehicles Sold</span>
+                  <strong className="text-base text-zinc-900 dark:text-white">
+                    {soldCars.length} completed sale{soldCars.length === 1 ? '' : 's'}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-zinc-500 dark:text-zinc-400 block">Gross Sales Volume</span>
+                  <strong className="text-base text-zinc-900 dark:text-white">
+                    KSh {totalSoldRevenue.toLocaleString()}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-zinc-500 dark:text-zinc-400 block">Net 10% Commission Earned</span>
+                  <strong className="text-base text-amber-600 dark:text-gold">
+                    KSh {totalCommission.toLocaleString()}
+                  </strong>
+                </div>
+              </div>
+            )}
+
+            {filter === 'rejected' && (
+              <div className="text-xs text-zinc-600 dark:text-zinc-400">
+                Showing <strong className="text-zinc-900 dark:text-white">{filteredCars.length}</strong> rejected submission{filteredCars.length === 1 ? '' : 's'}.
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Filter Tabs */}
         <div className="flex flex-wrap gap-2 mb-6">

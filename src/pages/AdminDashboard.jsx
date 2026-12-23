@@ -61,37 +61,39 @@ export default function AdminDashboard() {
     .reduce((sum, c) => sum + Math.round(Number(c.price) * 0.10), 0);
 
   return (
-    <div className="min-h-screen bg-obsidian py-10 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-zinc-50 dark:bg-obsidian py-10 px-4 sm:px-6 lg:px-8 transition-colors">
       <div className="max-w-7xl mx-auto">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
-            <div className="flex items-center gap-2 text-gold text-xs font-semibold mb-1">
+            <div className="flex items-center gap-2 text-amber-600 dark:text-gold text-xs font-semibold mb-1">
               <ShieldCheck className="w-4 h-4" />
               <span>Sikata Yard Admin Panel</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-white">Listing Approvals & Commission</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-zinc-900 dark:text-white">
+              Listing Approvals & Commission
+            </h1>
           </div>
         </div>
 
         {/* Summary Stats */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-          <div className="bg-charcoal border border-white/10 rounded-2xl p-5">
-            <div className="text-xs text-zinc-400 flex items-center gap-1.5">
-              <Clock className="w-4 h-4 text-amber-400" /> Awaiting Approval
+          <div className="bg-white dark:bg-charcoal border border-zinc-200 dark:border-white/10 rounded-2xl p-5 shadow-sm">
+            <div className="text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
+              <Clock className="w-4 h-4 text-amber-500 dark:text-amber-400" /> Awaiting Approval
             </div>
-            <div className="text-2xl font-bold text-white mt-1">{pendingCount}</div>
+            <div className="text-2xl font-bold text-zinc-900 dark:text-white mt-1">{pendingCount}</div>
           </div>
-          <div className="bg-charcoal border border-white/10 rounded-2xl p-5">
-            <div className="text-xs text-zinc-400 flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Live Listings
+          <div className="bg-white dark:bg-charcoal border border-zinc-200 dark:border-white/10 rounded-2xl p-5 shadow-sm">
+            <div className="text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> Live Listings
             </div>
-            <div className="text-2xl font-bold text-white mt-1">{approvedCount}</div>
+            <div className="text-2xl font-bold text-zinc-900 dark:text-white mt-1">{approvedCount}</div>
           </div>
-          <div className="bg-charcoal border border-white/10 rounded-2xl p-5">
-            <div className="text-xs text-zinc-400 flex items-center gap-1.5">
-              <BadgeDollarSign className="w-4 h-4 text-gold" /> 10% Commission (Sold)
+          <div className="bg-white dark:bg-charcoal border border-zinc-200 dark:border-white/10 rounded-2xl p-5 shadow-sm">
+            <div className="text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
+              <BadgeDollarSign className="w-4 h-4 text-amber-600 dark:text-gold" /> 10% Commission (Sold)
             </div>
-            <div className="text-2xl font-bold text-gold mt-1">
+            <div className="text-2xl font-bold text-amber-600 dark:text-gold mt-1">
               KSh {totalCommission.toLocaleString()}
             </div>
           </div>
@@ -110,8 +112,8 @@ export default function AdminDashboard() {
               onClick={() => setFilter(tab.id)}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
                 filter === tab.id
-                  ? 'bg-gold text-obsidian'
-                  : 'bg-surface border border-white/10 text-zinc-300 hover:text-white'
+                  ? 'bg-gold text-obsidian shadow-sm'
+                  : 'bg-white dark:bg-surface border border-zinc-200 dark:border-white/10 text-zinc-700 dark:text-zinc-300 hover:border-gold/50'
               }`}
             >
               {tab.label}
@@ -121,9 +123,9 @@ export default function AdminDashboard() {
 
         {/* Listings Queue */}
         {loading ? (
-          <div className="text-center py-12 text-zinc-400 text-sm">Loading listings...</div>
+          <div className="text-center py-12 text-zinc-500 dark:text-zinc-400 text-sm">Loading listings...</div>
         ) : filteredCars.length === 0 ? (
-          <div className="text-center py-12 bg-charcoal border border-white/10 rounded-2xl text-zinc-400 text-sm">
+          <div className="text-center py-12 bg-white dark:bg-charcoal border border-zinc-200 dark:border-white/10 rounded-2xl text-zinc-500 dark:text-zinc-400 text-sm shadow-sm">
             No listings in this category.
           </div>
         ) : (
@@ -138,9 +140,9 @@ export default function AdminDashboard() {
               return (
                 <div
                   key={car.id}
-                  className="bg-charcoal border border-white/10 rounded-2xl overflow-hidden flex flex-col"
+                  className="bg-white dark:bg-charcoal border border-zinc-200 dark:border-white/10 rounded-2xl overflow-hidden flex flex-col shadow-sm"
                 >
-                  <div className="aspect-[16/10] bg-obsidian relative">
+                  <div className="aspect-[16/10] bg-zinc-200 dark:bg-obsidian relative">
                     <img src={cover} alt={car.model} className="w-full h-full object-cover" />
                     <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/75 text-[10px] font-bold uppercase text-white">
                       {car.seller_type === 'yard' ? 'Yard Stock' : 'Private Seller'}
@@ -148,19 +150,26 @@ export default function AdminDashboard() {
                   </div>
 
                   <div className="p-4 flex flex-col flex-1">
-                    <h3 className="text-base font-bold text-white">
+                    <h3 className="text-base font-bold text-zinc-900 dark:text-white">
                       {car.year} {car.make} {car.model}
                     </h3>
-                    <div className="text-gold font-bold text-sm mt-1">
+                    <div className="text-amber-600 dark:text-gold font-bold text-sm mt-1">
                       KSh {Number(car.price).toLocaleString()}
                     </div>
-                    <div className="text-[11px] text-zinc-400 mt-1">
-                      10% Commission: <span className="text-amber-400 font-semibold">KSh {commission.toLocaleString()}</span>
+                    <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
+                      10% Commission:{' '}
+                      <span className="text-amber-600 dark:text-amber-400 font-semibold">
+                        KSh {commission.toLocaleString()}
+                      </span>
                     </div>
 
-                    <div className="mt-3 pt-3 border-t border-white/5 text-xs text-zinc-300 space-y-1">
-                      <div>Seller: <strong className="text-white">{car.profiles?.full_name || 'Unknown'}</strong></div>
-                      <div>Phone: <strong className="text-emerald-400">{car.profiles?.phone || 'N/A'}</strong></div>
+                    <div className="mt-3 pt-3 border-t border-zinc-100 dark:border-white/5 text-xs text-zinc-600 dark:text-zinc-300 space-y-1">
+                      <div>
+                        Seller: <strong className="text-zinc-900 dark:text-white">{car.profiles?.full_name || 'Unknown'}</strong>
+                      </div>
+                      <div>
+                        Phone: <strong className="text-emerald-600 dark:text-emerald-400">{car.profiles?.phone || 'N/A'}</strong>
+                      </div>
                       <div>Location: {car.location}</div>
                     </div>
 
@@ -170,13 +179,13 @@ export default function AdminDashboard() {
                         <>
                           <button
                             onClick={() => updateCarStatus(car.id, 'approved')}
-                            className="flex-1 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-obsidian font-bold text-xs flex items-center justify-center gap-1"
+                            className="flex-1 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-obsidian font-bold text-xs flex items-center justify-center gap-1 transition-colors"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" /> Approve
                           </button>
                           <button
                             onClick={() => updateCarStatus(car.id, 'rejected')}
-                            className="flex-1 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-400 font-bold text-xs flex items-center justify-center gap-1"
+                            className="flex-1 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-600 dark:text-red-400 font-bold text-xs flex items-center justify-center gap-1 transition-colors"
                           >
                             <XCircle className="w-3.5 h-3.5" /> Reject
                           </button>
@@ -186,7 +195,7 @@ export default function AdminDashboard() {
                       {car.status === 'approved' && (
                         <button
                           onClick={() => updateCarStatus(car.id, 'sold', car.price, car.seller_id)}
-                          className="w-full py-2 rounded-xl bg-gold hover:bg-yellow-400 text-obsidian font-bold text-xs"
+                          className="w-full py-2 rounded-xl bg-gold hover:bg-yellow-400 text-obsidian font-bold text-xs transition-colors"
                         >
                           Mark as Sold (Log 10% Commission)
                         </button>

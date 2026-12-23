@@ -31,7 +31,7 @@ export default function SellCar() {
   });
 
   // Step 2: Photos
-  const [photoFiles, setPhotoFiles] = useState([]); // { file, preview }
+  const [photoFiles, setPhotoFiles] = useState([]);
   const [coverIndex, setCoverIndex] = useState(0);
 
   // Step 3: M-Pesa phone
@@ -72,12 +72,14 @@ export default function SellCar() {
     setError('');
 
     try {
-      // 1. Insert the car row with status = 'pending_approval'
+      const isAdmin = profile?.role === 'admin';
+
+      // 1. Insert the car row
       const { data: car, error: carError } = await supabase
         .from('cars')
         .insert({
           seller_id: user.id,
-          seller_type: profile?.role === 'admin' ? 'yard' : 'private',
+          seller_type: isAdmin ? 'yard' : 'private',
           make: form.make,
           model: form.model.trim(),
           year: Number(form.year),
@@ -89,14 +91,14 @@ export default function SellCar() {
           condition: form.condition,
           location: form.location,
           description: form.description.trim(),
-          status: profile?.role === 'admin' ? 'approved' : 'pending_approval',
+          status: isAdmin ? 'approved' : 'pending_approval',
         })
         .select()
         .single();
 
       if (carError) throw carError;
 
-      // 2. Upload each photo to Supabase Storage ('car-photos' bucket)
+      // 2. Upload each photo to Supabase Storage
       for (let i = 0; i < photoFiles.length; i++) {
         const { file } = photoFiles[i];
         const fileExt = file.name.split('.').pop();
@@ -112,21 +114,17 @@ export default function SellCar() {
           .from('car-photos')
           .getPublicUrl(filePath);
 
-        // 3. Link photo URL in car_photos table
-        const { error: photoDbError } = await supabase
-          .from('car_photos')
-          .insert({
-            car_id: car.id,
-            image_url: publicUrlData.publicUrl,
-            is_cover: i === coverIndex,
-          });
+        const { error: photoDbError } = await supabase.from('car_photos').insert({
+          car_id: car.id,
+          image_url: publicUrlData.publicUrl,
+          is_cover: i === coverIndex,
+        });
 
         if (photoDbError) throw photoDbError;
       }
 
-      // 4. Record the KSh 500 listing fee payment (for private sellers)
-      // Later in Step 10 we'll trigger the real Safaricom Daraja STK Push here!
-      if (profile?.role !== 'admin') {
+      // 3. Only charge private sellers (Admins list yard stock for free!)
+      if (!isAdmin) {
         const { error: payError } = await supabase.from('payments').insert({
           car_id: car.id,
           user_id: user.id,
@@ -137,21 +135,16 @@ export default function SellCar() {
         });
         if (payError) throw payError;
 
-const { data: { session } } = await supabase.auth.getSession();
+        const { error: stkError } = await supabase.functions.invoke('mpesa-stk-push', {
+          body: {
+            phone: mpesaPhone,
+            amount: LISTING_FEE,
+            carId: car.id,
+          },
+        });
+        if (stkError) throw stkError;
 
-const { data: stkData, error: stkError } = await supabase.functions.invoke('mpesa-stk-push', {
-  body: {
-    phone: mpesaPhone,
-    amount: 500,
-    carId: car.id,
-  },
-  headers: {
-    Authorization: `Bearer ${session?.access_token}`,
-  },
-});
-
-if (stkError) throw stkError;
-alert('Check your phone and enter your M-Pesa PIN to complete the KSh 500 listing fee!');
+        alert('Check your phone and enter your M-Pesa PIN to complete the KSh 500 listing fee!');
       }
 
       navigate('/my-listings');
@@ -162,16 +155,21 @@ alert('Check your phone and enter your M-Pesa PIN to complete the KSh 500 listin
     }
   };
 
+  const fieldClass =
+    'w-full bg-zinc-50 dark:bg-surface border border-zinc-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-zinc-900 dark:text-white focus:border-gold focus:outline-none transition-colors';
+
   return (
-    <div className="min-h-screen bg-obsidian py-12 px-4 sm:px-6">
-      <div className="max-w-2xl mx-auto bg-charcoal border border-white/10 rounded-2xl p-6 sm:p-8 shadow-2xl">
-        <div className="flex items-center gap-2 text-gold text-xs font-semibold mb-2">
+    <div className="min-h-screen bg-zinc-50 dark:bg-obsidian py-12 px-4 sm:px-6 transition-colors">
+      <div className="max-w-2xl mx-auto bg-white dark:bg-charcoal border border-zinc-200 dark:border-white/10 rounded-2xl p-6 sm:p-8 shadow-xl dark:shadow-2xl">
+        <div className="flex items-center gap-2 text-amber-600 dark:text-gold text-xs font-semibold mb-2">
           <ShieldCheck className="w-4 h-4" />
           <span>Sikata, Bungoma • Verified Seller Listing</span>
         </div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-white">List Your Car</h1>
-        <p className="text-xs text-zinc-400 mt-1">
-          Upload clear photos and submit for Admin approval.
+        <h1 className="text-2xl sm:text-3xl font-bold text-zinc-900 dark:text-white">List Your Car</h1>
+        <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+          {profile?.role === 'admin'
+            ? 'Admin mode: Yard stock is published immediately with no listing fee.'
+            : 'Upload clear photos and submit for Admin approval.'}
         </p>
 
         {/* Progress Bar */}
@@ -180,7 +178,7 @@ alert('Check your phone and enter your M-Pesa PIN to complete the KSh 500 listin
             <div
               key={s}
               className={`h-1.5 flex-1 rounded-full transition-colors ${
-                s <= step ? 'bg-gold' : 'bg-white/10'
+                s <= step ? 'bg-gold' : 'bg-zinc-200 dark:bg-white/10'
               }`}
             />
           ))}
@@ -192,7 +190,7 @@ alert('Check your phone and enter your M-Pesa PIN to complete the KSh 500 listin
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs">
+          <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs">
             {error}
           </div>
         )}
@@ -202,66 +200,38 @@ alert('Check your phone and enter your M-Pesa PIN to complete the KSh 500 listin
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs text-zinc-400 block mb-1">Make</label>
-                <select
-                  name="make"
-                  value={form.make}
-                  onChange={handleChange}
-                  className="w-full bg-surface border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-gold focus:outline-none"
-                >
+                <label className="text-xs text-zinc-600 dark:text-zinc-400 block mb-1">Make</label>
+                <select name="make" value={form.make} onChange={handleChange} className={fieldClass}>
                   {['Toyota', 'Mazda', 'Subaru', 'Mercedes-Benz', 'Volkswagen', 'Isuzu', 'Nissan', 'Land Rover'].map((m) => (
                     <option key={m}>{m}</option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="text-xs text-zinc-400 block mb-1">Model</label>
+                <label className="text-xs text-zinc-600 dark:text-zinc-400 block mb-1">Model</label>
                 <input
                   name="model"
                   value={form.model}
                   onChange={handleChange}
                   placeholder="e.g. Fielder Hybrid"
-                  className="w-full bg-surface border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-gold focus:outline-none"
+                  className={fieldClass}
                 />
               </div>
               <div>
-                <label className="text-xs text-zinc-400 block mb-1">Year</label>
-                <input
-                  name="year"
-                  type="number"
-                  value={form.year}
-                  onChange={handleChange}
-                  className="w-full bg-surface border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-gold focus:outline-none"
-                />
+                <label className="text-xs text-zinc-600 dark:text-zinc-400 block mb-1">Year</label>
+                <input name="year" type="number" value={form.year} onChange={handleChange} className={fieldClass} />
               </div>
               <div>
-                <label className="text-xs text-zinc-400 block mb-1">Asking Price (KSh)</label>
-                <input
-                  name="price"
-                  type="number"
-                  value={form.price}
-                  onChange={handleChange}
-                  className="w-full bg-surface border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-gold focus:outline-none"
-                />
+                <label className="text-xs text-zinc-600 dark:text-zinc-400 block mb-1">Asking Price (KSh)</label>
+                <input name="price" type="number" value={form.price} onChange={handleChange} className={fieldClass} />
               </div>
               <div>
-                <label className="text-xs text-zinc-400 block mb-1">Mileage (km)</label>
-                <input
-                  name="mileage"
-                  type="number"
-                  value={form.mileage}
-                  onChange={handleChange}
-                  className="w-full bg-surface border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-gold focus:outline-none"
-                />
+                <label className="text-xs text-zinc-600 dark:text-zinc-400 block mb-1">Mileage (km)</label>
+                <input name="mileage" type="number" value={form.mileage} onChange={handleChange} className={fieldClass} />
               </div>
               <div>
-                <label className="text-xs text-zinc-400 block mb-1">Location</label>
-                <select
-                  name="location"
-                  value={form.location}
-                  onChange={handleChange}
-                  className="w-full bg-surface border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-gold focus:outline-none"
-                >
+                <label className="text-xs text-zinc-600 dark:text-zinc-400 block mb-1">Location</label>
+                <select name="location" value={form.location} onChange={handleChange} className={fieldClass}>
                   {['Sikata, Bungoma', 'Bungoma Town', 'Kanduyi', 'Webuye', 'Kimilili', 'Chwele'].map((loc) => (
                     <option key={loc}>{loc}</option>
                   ))}
@@ -270,14 +240,14 @@ alert('Check your phone and enter your M-Pesa PIN to complete the KSh 500 listin
             </div>
 
             <div>
-              <label className="text-xs text-zinc-400 block mb-1">Description (Optional)</label>
+              <label className="text-xs text-zinc-600 dark:text-zinc-400 block mb-1">Description (Optional)</label>
               <textarea
                 name="description"
                 rows={3}
                 value={form.description}
                 onChange={handleChange}
                 placeholder="Logbook status, service history, features..."
-                className="w-full bg-surface border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-gold focus:outline-none"
+                className={fieldClass}
               />
             </div>
 
@@ -300,17 +270,13 @@ alert('Check your phone and enter your M-Pesa PIN to complete the KSh 500 listin
         {/* STEP 2: Real Photo Upload */}
         {step === 2 && (
           <div className="space-y-4">
-            <label className="block cursor-pointer border-2 border-dashed border-white/15 hover:border-gold/60 bg-surface/60 rounded-2xl p-8 text-center transition-all">
-              <input
-                type="file"
-                multiple
-                accept="image/*"
-                onChange={handleFileSelect}
-                className="hidden"
-              />
+            <label className="block cursor-pointer border-2 border-dashed border-zinc-300 dark:border-white/15 hover:border-gold dark:hover:border-gold/60 bg-zinc-50 dark:bg-surface/60 rounded-2xl p-8 text-center transition-all">
+              <input type="file" multiple accept="image/*" onChange={handleFileSelect} className="hidden" />
               <UploadCloud className="w-8 h-8 text-gold mx-auto mb-2" />
-              <div className="text-sm font-semibold text-white">Click to upload car photos</div>
-              <div className="text-xs text-zinc-400 mt-1">JPG, PNG, or WEBP • Stored securely in Supabase</div>
+              <div className="text-sm font-semibold text-zinc-900 dark:text-white">Click to upload car photos</div>
+              <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                JPG, PNG, or WEBP • Stored securely in Supabase
+              </div>
             </label>
 
             {photoFiles.length > 0 && (
@@ -319,7 +285,7 @@ alert('Check your phone and enter your M-Pesa PIN to complete the KSh 500 listin
                   <div
                     key={idx}
                     className={`relative aspect-[4/3] rounded-xl overflow-hidden border-2 ${
-                      idx === coverIndex ? 'border-gold' : 'border-white/10'
+                      idx === coverIndex ? 'border-gold' : 'border-zinc-200 dark:border-white/10'
                     }`}
                   >
                     <img src={item.preview} alt="Preview" className="w-full h-full object-cover" />
@@ -349,7 +315,7 @@ alert('Check your phone and enter your M-Pesa PIN to complete the KSh 500 listin
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="px-4 py-2.5 rounded-xl bg-white/5 text-zinc-300 text-sm"
+                className="px-4 py-2.5 rounded-xl bg-zinc-100 dark:bg-white/5 text-zinc-700 dark:text-zinc-300 text-sm"
               >
                 ← Back
               </button>
@@ -368,42 +334,46 @@ alert('Check your phone and enter your M-Pesa PIN to complete the KSh 500 listin
           </div>
         )}
 
-        {/* STEP 3: KSh 500 Fee + 10% Commission Breakdown */}
+        {/* STEP 3: Breakdown & Submit */}
         {step === 3 && (
           <div className="space-y-5">
-            <div className="bg-surface border border-white/10 rounded-2xl p-5 space-y-2.5 text-sm">
-              <div className="font-bold text-white mb-1">Transparent Pricing Breakdown</div>
-              <div className="flex justify-between text-zinc-300">
+            <div className="bg-zinc-50 dark:bg-surface border border-zinc-200 dark:border-white/10 rounded-2xl p-5 space-y-2.5 text-sm">
+              <div className="font-bold text-zinc-900 dark:text-white mb-1">Transparent Pricing Breakdown</div>
+              <div className="flex justify-between text-zinc-600 dark:text-zinc-300">
                 <span>Asking Price</span>
-                <span className="font-semibold text-white">KSh {askingPrice.toLocaleString()}</span>
+                <span className="font-semibold text-zinc-900 dark:text-white">KSh {askingPrice.toLocaleString()}</span>
               </div>
-              <div className="flex justify-between text-zinc-300">
+              <div className="flex justify-between text-zinc-600 dark:text-zinc-300">
                 <span>Listing Fee (Upfront M-Pesa)</span>
-                <span className="font-semibold text-gold">KSh {LISTING_FEE}</span>
+                <span className="font-semibold text-amber-600 dark:text-gold">
+                  {profile?.role === 'admin' ? 'FREE (Admin)' : `KSh ${LISTING_FEE}`}
+                </span>
               </div>
-              <div className="flex justify-between text-zinc-300">
+              <div className="flex justify-between text-zinc-600 dark:text-zinc-300">
                 <span>10% Commission (When Sold)</span>
-                <span className="font-semibold text-amber-400">- KSh {commissionAmount.toLocaleString()}</span>
+                <span className="font-semibold text-amber-600 dark:text-amber-400">
+                  - KSh {commissionAmount.toLocaleString()}
+                </span>
               </div>
-              <div className="border-t border-white/10 pt-2.5 flex justify-between text-white font-bold">
+              <div className="border-t border-zinc-200 dark:border-white/10 pt-2.5 flex justify-between text-zinc-900 dark:text-white font-bold">
                 <span>Your Estimated Net Payout</span>
-                <span className="text-emerald-400">KSh {sellerNetPayout.toLocaleString()}</span>
+                <span className="text-emerald-600 dark:text-emerald-400">KSh {sellerNetPayout.toLocaleString()}</span>
               </div>
             </div>
 
             {profile?.role !== 'admin' && (
               <div className="bg-emerald-500/10 border border-emerald-500/25 rounded-2xl p-5">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-emerald-400 font-bold text-sm flex items-center gap-2">
+                  <span className="text-emerald-700 dark:text-emerald-400 font-bold text-sm flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4" /> M-Pesa Listing Fee
                   </span>
-                  <span className="font-bold text-white">KSh {LISTING_FEE}</span>
+                  <span className="font-bold text-zinc-900 dark:text-white">KSh {LISTING_FEE}</span>
                 </div>
-                <label className="text-xs text-zinc-300 block mb-1.5">M-Pesa Phone Number</label>
+                <label className="text-xs text-zinc-600 dark:text-zinc-300 block mb-1.5">M-Pesa Phone Number</label>
                 <input
                   value={mpesaPhone}
                   onChange={(e) => setMpesaPhone(e.target.value)}
-                  className="w-full bg-obsidian border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white focus:border-emerald-400 focus:outline-none"
+                  className="w-full bg-white dark:bg-obsidian border border-zinc-200 dark:border-white/15 rounded-xl px-4 py-2.5 text-sm text-zinc-900 dark:text-white focus:border-emerald-400 focus:outline-none"
                 />
               </div>
             )}
@@ -412,7 +382,7 @@ alert('Check your phone and enter your M-Pesa PIN to complete the KSh 500 listin
               <button
                 type="button"
                 onClick={() => setStep(2)}
-                className="px-4 py-2.5 rounded-xl bg-white/5 text-zinc-300 text-sm"
+                className="px-4 py-2.5 rounded-xl bg-zinc-100 dark:bg-white/5 text-zinc-700 dark:text-zinc-300 text-sm"
               >
                 ← Back
               </button>
@@ -422,7 +392,11 @@ alert('Check your phone and enter your M-Pesa PIN to complete the KSh 500 listin
                 onClick={handleSubmitListing}
                 className="px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-obsidian font-bold text-sm disabled:opacity-50"
               >
-                {submitting ? 'Uploading & Submitting...' : 'Submit Car for Approval'}
+                {submitting
+                  ? 'Uploading & Submitting...'
+                  : profile?.role === 'admin'
+                  ? 'Publish Yard Stock'
+                  : 'Submit Car for Approval'}
               </button>
             </div>
           </div>

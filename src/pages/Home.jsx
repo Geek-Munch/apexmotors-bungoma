@@ -1,30 +1,32 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
-import { MapPin, ShieldCheck, Search, Gauge, Fuel, Settings2 } from 'lucide-react';
+import EscrowCheckoutModal from '../components/EscrowCheckoutModal';
+import { MapPin, ShieldCheck, Search, Gauge, Fuel, Settings2, Lock } from 'lucide-react';
 
 export default function Home() {
   const [cars, setCars] = useState([]);
   const [tab, setTab] = useState('all'); // 'all' | 'yard' | 'private'
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [selectedCar, setSelectedCar] = useState(null);
+
+  async function loadApprovedCars() {
+    setLoading(true);
+    const { data, error } = await supabase
+      .from('cars')
+      .select(`
+        *,
+        profiles ( full_name, phone ),
+        car_photos ( image_url, is_cover )
+      `)
+      .eq('status', 'approved')
+      .order('created_at', { ascending: false });
+
+    if (!error) setCars(data || []);
+    setLoading(false);
+  }
 
   useEffect(() => {
-    async function loadApprovedCars() {
-      setLoading(true);
-      const { data, error } = await supabase
-        .from('cars')
-        .select(`
-          *,
-          profiles ( full_name, phone ),
-          car_photos ( image_url, is_cover )
-        `)
-        .eq('status', 'approved')
-        .order('created_at', { ascending: false });
-
-      if (!error) setCars(data || []);
-      setLoading(false);
-    }
-
     loadApprovedCars();
   }, []);
 
@@ -49,13 +51,13 @@ export default function Home() {
         <div className="text-center max-w-2xl mx-auto mb-8">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 text-xs font-medium text-zinc-700 dark:text-zinc-300 shadow-sm mb-4">
             <ShieldCheck className="w-3.5 h-3.5 text-gold" />
-            Sikata, Bungoma County • Verified Cars
+            Sikata, Bungoma County • Verified & Escrow Protected
           </div>
           <h1 className="text-3xl sm:text-5xl font-extrabold text-zinc-900 dark:text-white tracking-tight">
             Find Your Next Car in <span className="text-gold">Bungoma</span>
           </h1>
           <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-400 mt-3">
-            Browse inspected yard stock or verified private-seller vehicles across Western Kenya.
+            Browse inspected yard stock or verified private-seller vehicles across Western Kenya. Every purchase is protected by our Sikata Yard Escrow.
           </p>
         </div>
 
@@ -113,7 +115,7 @@ export default function Home() {
               return (
                 <div
                   key={car.id}
-                  className="group bg-white dark:bg-charcoal border border-zinc-200 dark:border-white/10 rounded-2xl overflow-hidden hover:border-gold dark:hover:border-gold/60 hover:-translate-y-1 transition-all duration-300 shadow-sm hover:shadow-xl"
+                  className="group bg-white dark:bg-charcoal border border-zinc-200 dark:border-white/10 rounded-2xl overflow-hidden hover:border-gold dark:hover:border-gold/60 hover:-translate-y-1 transition-all duration-300 shadow-sm hover:shadow-xl flex flex-col"
                 >
                   <div className="aspect-[16/10] bg-zinc-200 dark:bg-obsidian relative overflow-hidden">
                     <img
@@ -132,7 +134,7 @@ export default function Home() {
                     </span>
                   </div>
 
-                  <div className="p-5">
+                  <div className="p-5 flex flex-col flex-1">
                     <h3 className="font-bold text-zinc-900 dark:text-white text-base">
                       {car.year} {car.make} {car.model}
                     </h3>
@@ -144,20 +146,37 @@ export default function Home() {
                       KSh {Number(car.price).toLocaleString()}
                     </div>
                     <div className="mt-3 pt-3 border-t border-zinc-100 dark:border-white/5 flex justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
-                      <span className="flex items-center gap-1"><Gauge className="w-3.5 h-3.5" /> {Number(car.mileage).toLocaleString()} km</span>
-                      <span className="flex items-center gap-1"><Settings2 className="w-3.5 h-3.5" /> {car.transmission}</span>
-                      <span className="flex items-center gap-1"><Fuel className="w-3.5 h-3.5" /> {car.fuel}</span>
+                      <span className="flex items-center gap-1">
+                        <Gauge className="w-3.5 h-3.5" /> {Number(car.mileage).toLocaleString()} km
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Settings2 className="w-3.5 h-3.5" /> {car.transmission}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Fuel className="w-3.5 h-3.5" /> {car.fuel}
+                      </span>
                     </div>
-                    {car.profiles?.phone && (
-                      <a
-                        href={`https://wa.me/${car.profiles.phone.replace(/[^0-9]/g, '')}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="mt-4 block w-full text-center py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 font-bold text-xs transition-colors"
+
+                    <div className="mt-auto pt-4 space-y-2">
+                      <button
+                        onClick={() => setSelectedCar(car)}
+                        className="w-full py-2.5 rounded-xl bg-gold hover:bg-yellow-400 text-obsidian font-bold text-xs flex items-center justify-center gap-1.5 transition-colors shadow-sm"
                       >
-                        WhatsApp Seller
-                      </a>
-                    )}
+                        <Lock className="w-3.5 h-3.5" />
+                        Buy Now (Escrow Protected)
+                      </button>
+
+                      {car.profiles?.phone && (
+                        <a
+                          href={`https://wa.me/${car.profiles.phone.replace(/[^0-9]/g, '')}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="block w-full text-center py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 font-bold text-xs transition-colors"
+                        >
+                          WhatsApp Seller
+                        </a>
+                      )}
+                    </div>
                   </div>
                 </div>
               );
@@ -165,6 +184,21 @@ export default function Home() {
           </div>
         )}
       </div>
+
+      {/* Buyer Escrow Checkout Modal */}
+      {selectedCar && (
+        <EscrowCheckoutModal
+          car={selectedCar}
+          onClose={() => setSelectedCar(null)}
+          onSuccess={() => {
+            alert(
+              'Escrow payment initiated! This car is now reserved while we coordinate inspection & handover in Sikata, Bungoma.'
+            );
+            setSelectedCar(null);
+            loadApprovedCars();
+          }}
+        />
+      )}
     </div>
   );
 }
